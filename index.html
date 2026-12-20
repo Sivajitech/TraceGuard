@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>Phone Recovery Demo</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="page">
+      <header class="hero">
+        <p class="eyebrow">PHONE RECOVERY · PROTOTYPE</p>
+        <h1>Find your phone</h1>
+        <p class="intro">Register this browser as a demo device and save its current location with your permission.</p>
+      </header>
+
+      <section class="card" aria-labelledby="device-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR DEVICE</p>
+            <h2 id="device-heading">Device registration</h2>
+          </div>
+          <span id="device-status" class="badge">Not registered</span>
+        </div>
+
+        <form id="device-form">
+          <label for="device-name">Device name</label>
+          <div class="form-row">
+            <input id="device-name" name="deviceName" maxlength="40" placeholder="e.g. My phone" required>
+            <button type="submit" class="button button-secondary">Register device</button>
+          </div>
+        </form>
+
+        <div id="registered-device" class="device-details" hidden>
+          <div>
+            <span class="detail-label">Demo device ID</span>
+            <code id="device-id"></code>
+          </div>
+          <div>
+            <span class="detail-label">Name</span>
+            <span id="registered-name"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="location-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">LAST REPORTED POSITION</p>
+            <h2 id="location-heading">Location</h2>
+          </div>
+          <span class="location-icon" aria-hidden="true">⌖</span>
+        </div>
+
+        <p id="message" class="message" role="status" aria-live="polite">
+          Register this browser, then request its location.
+        </p>
+
+        <div id="location-details" class="location-details" hidden>
+          <p><span class="detail-label">Coordinates</span><span id="coordinates"></span></p>
+          <p><span class="detail-label">Recorded</span><span id="recorded-at"></span></p>
+          <a id="map-link" class="map-link" target="_blank" rel="noopener noreferrer">Open location in OpenStreetMap</a>
+        </div>
+
+        <button id="locate-button" class="button button-primary" type="button" disabled>
+          Request current location
+        </button>
+        <p class="hint">Your browser will ask for location permission. This demo saves the result only in this browser.</p>
+      </section>
+
+      <aside class="notice">
+        <strong>Prototype limitation</strong>
+        <p>This page cannot locate a switched-off or disconnected phone. It has no account or server, so it cannot sync location to another device or website. The ID identifies this demo record; it is not an IMEI or a tracking signal.</p>
+      </aside>
+    </main>
+  </body>
+</html>
