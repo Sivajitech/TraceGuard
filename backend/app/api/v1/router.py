@@ -1,7 +1,9 @@
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_subject
@@ -14,12 +16,19 @@ from app.schemas.schemas import (
     IncidentCreate,
     IncidentResolve,
     IncidentResponse,
+    LocationDeleteResponse,
     LatestLocationResponse,
     LocationCreate,
     LocationResponse,
 )
 
 router = APIRouter(prefix="/api/v1")
+
+
+def normalized_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def get_or_create_user(
@@ -69,28 +78,45 @@ def list_devices(
 def submit_location(
     device_id: str,
     payload: LocationCreate,
+    idempotency_key: UUID = Header(..., alias="Idempotency-Key"),
     db: Session = Depends(get_db),
     subject: str = Depends(get_current_subject),
 ):
     user = get_or_create_user(db, subject)
     device = owned_device(db, device_id, user)
 
-    recorded_at = payload.recorded_at
-    if recorded_at.tzinfo is None:
-        recorded_at = recorded_at.replace(tzinfo=timezone.utc)
-    now = datetime.now(timezone.utc)
-    if recorded_at > now + timedelta(minutes=5) or recorded_at < now - timedelta(hours=24):
-        raise HTTPException(status_code=400, detail="STALE_TIMESTAMP")
+    recorded_at = normalized_utc(payload.recorded_at)
 
     existing = db.scalar(
         select(Location).where(
             Location.device_id == device_id,
-            Location.latitude == payload.latitude,
-            Location.longitude == payload.longitude,
-            Location.recorded_at == recorded_at,
+            Location.idempotency_key == str(idempotency_key),
         )
     )
     if existing is not None:
+        same_submission = (
+            existing.latitude == payload.latitude
+            and existing.longitude == payload.longitude
+            and existing.accuracy == payload.accuracy
+            and existing.battery_level == payload.battery_level
+            and existing.source == payload.source
+            and normalized_utc(existing.recorded_at) == recorded_at
+        )
+        if not same_submission:
+            raise HTTPException(status_code=409)
+        return LocationResponse(success=True, location_id=existing.id, received_at=existing.received_at)
+
+    now = datetime.now(timezone.utc)
+    if recorded_at > now + timedelta(minutes=5) or recorded_at < now - timedelta(hours=24):
+        raise HTTPException(status_code=400, detail="STALE_TIMESTAMP")
+
+    replay = db.scalar(
+        select(Location).where(
+            Location.device_id == device_id,
+            Location.recorded_at == recorded_at,
+        )
+    )
+    if replay is not None:
         raise HTTPException(status_code=409)
 
     received_at = now
@@ -101,14 +127,32 @@ def submit_location(
         accuracy=payload.accuracy,
         battery_level=payload.battery_level,
         source=payload.source,
+        idempotency_key=str(idempotency_key),
         recorded_at=recorded_at,
         received_at=received_at,
     )
     device.last_seen_at = received_at
     db.add(location)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409) from exc
     db.refresh(location)
     return LocationResponse(success=True, location_id=location.id, received_at=received_at)
+
+
+@router.delete("/devices/{device_id}/locations", response_model=LocationDeleteResponse)
+def delete_location_history(
+    device_id: str,
+    db: Session = Depends(get_db),
+    subject: str = Depends(get_current_subject),
+):
+    user = get_or_create_user(db, subject)
+    owned_device(db, device_id, user)
+    result = db.execute(delete(Location).where(Location.device_id == device_id))
+    db.commit()
+    return LocationDeleteResponse(deleted_count=result.rowcount or 0)
 
 
 @router.get("/devices/{device_id}/locations/latest", response_model=LatestLocationResponse)
