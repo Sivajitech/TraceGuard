@@ -1,0 +1,5 @@
+# Use the Android emulator host alias for the local Docker Compose backend:
+traceguardApiBaseUrl=http://10.0.2.2:8080/
+
+# For production, use an HTTPS API endpoint:
+# traceguardApiBaseUrl=https://api.example.com/
