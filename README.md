@@ -1,22 +1,58 @@
-# Stolen Phone Recovery
+# TraceGuard
 
-This repository currently contains a small, browser-only prototype for a phone recovery service. It lets you register a demo device, request its current location with browser permission, and view the last location saved in that browser.
+TraceGuard is a lost-and-stolen phone recovery application. The MVP is a modular monolith:
 
-## Run the demo
+- Browser prototype in `prototype/`
+- FastAPI backend in `backend/`
+- Planned React dashboard in `dashboard/`
+- Planned native Android app in `android/`
+- AWS/Terraform deployment assets in `infrastructure/`
 
-Location access generally requires HTTPS or localhost. From the project directory, start a local server:
+## Current MVP journey
+
+1. Register an authenticated device.
+2. Submit an owned device location.
+3. View the latest location and history.
+4. Report a stolen-device incident.
+5. Resolve the incident with explicit confirmation.
+
+## Run the browser prototype
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Then open [http://localhost:8000](http://localhost:8000).
+Open `http://localhost:8000/prototype/`.
 
-## Prototype limitations
+## Run the backend locally
 
-- The device ID and location are stored only in this browser's local storage; there are no real accounts or server sync.
-- Location is requested only while the page is open and the user grants permission.
-- If a phone is switched off or disconnected, the demo cannot get a new location. It can only show the last location recorded in this browser.
-- An app-generated ID does not track a phone by itself, and an IMEI is not a GPS signal.
+```sh
+cd backend
+python3 -m pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8080
+```
 
-A production version would need a secure backend, authenticated accounts, a real mobile app or supported background-location approach, and clear owner consent and privacy protections. Offline finding would require compatible device support or an opt-in finding network.
+Open `http://localhost:8080/docs`.
+
+Development mode accepts a bearer subject for local API testing:
+
+```text
+Authorization: Bearer test-user
+```
+
+Do not use development authentication in production. Configure Cognito values from `.env.example` to enable JWT verification.
+
+## Run tests
+
+```sh
+cd backend
+python3 -m pytest -q
+```
+
+## Docker
+
+```sh
+docker compose up --build
+```
+
+The API will be available on `http://localhost:8080`.
