@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "auth": {
+    "user_pool_id": "us-east-1_REPLACE_WITH_POOL_ID",
+    "aws_region": "us-east-1",
+    "user_pool_client_id": "REPLACE_WITH_APP_CLIENT_ID",
+    "mfa_methods": [],
+    "standard_required_attributes": ["email"],
+    "username_attributes": ["email"],
+    "user_verification_types": ["email"],
+    "groups": []
+  }
+}

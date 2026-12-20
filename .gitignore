@@ -4,3 +4,8 @@ __pycache__/
 .env
 *.db
 .venv/
+android/.gradle/
+android/build/
+android/local.properties
+android/app/build/
+android/app/src/main/res/raw/amplify_outputs.json
