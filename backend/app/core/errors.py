@@ -20,6 +20,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
         404: ("DEVICE_NOT_FOUND", "The requested device was not found."),
         409: ("CONFLICT", "The resource state conflicts with the requested operation."),
         429: ("RATE_LIMITED", "Too many requests. Please try again later."),
+        503: ("AUTH_PROVIDER_UNAVAILABLE", "Authentication is temporarily unavailable."),
     }
     code, message = codes.get(exc.status_code, ("REQUEST_FAILED", str(exc.detail)))
     return api_error(code, message, exc.status_code)

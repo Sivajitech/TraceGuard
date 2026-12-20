@@ -8,15 +8,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router
-from app.core.database import Base, engine
+from app.core.config import get_settings
 from app.core.errors import api_error, http_exception_handler, validation_exception_handler
-from app.models import Device, Incident, Location, User
-
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    get_settings().validate_runtime_configuration()
     yield
 
 
@@ -25,21 +23,42 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:8000"],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Authorization", "Content-Type", "X-Confirmation"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Confirmation"],
 )
 
 request_buckets: dict[str, deque[float]] = defaultdict(deque)
+RATE_LIMIT_PER_MINUTE = 120
+MAX_RATE_LIMIT_CLIENTS = 10_000
 
 
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
+    if not request.url.path.startswith("/api/v1/"):
+        return await call_next(request)
+
     key = request.client.host if request.client else "unknown"
     now = monotonic()
-    bucket = request_buckets[key]
-    while bucket and now - bucket[0] > 60:
-        bucket.popleft()
-    if len(bucket) >= 120:
+    bucket = request_buckets.get(key)
+    if bucket is not None:
+        while bucket and now - bucket[0] > 60:
+            bucket.popleft()
+        if not bucket:
+            request_buckets.pop(key, None)
+            bucket = None
+
+    if bucket is None:
+        if len(request_buckets) >= MAX_RATE_LIMIT_CLIENTS:
+            for client_key, client_bucket in tuple(request_buckets.items()):
+                while client_bucket and now - client_bucket[0] > 60:
+                    client_bucket.popleft()
+                if not client_bucket:
+                    request_buckets.pop(client_key, None)
+            if len(request_buckets) >= MAX_RATE_LIMIT_CLIENTS:
+                return api_error("RATE_LIMITED", "Too many requests. Please try again later.", 429)
+        bucket = request_buckets[key]
+
+    if len(bucket) >= RATE_LIMIT_PER_MINUTE:
         return api_error("RATE_LIMITED", "Too many requests. Please try again later.", 429)
     bucket.append(now)
     return await call_next(request)

@@ -54,6 +54,7 @@ class Location(Base):
     accuracy: Mapped[float] = mapped_column(Float, nullable=False)
     battery_level: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source: Mapped[str] = mapped_column(String(20), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(36), nullable=False)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -61,7 +62,8 @@ class Location(Base):
 
     __table_args__ = (
         Index("ix_locations_device_recorded", "device_id", recorded_at.desc()),
-        UniqueConstraint("device_id", "latitude", "longitude", "recorded_at", name="uq_location_submission"),
+        UniqueConstraint("device_id", "idempotency_key", name="uq_location_idempotency"),
+        UniqueConstraint("device_id", "recorded_at", name="uq_location_device_recorded"),
     )
 
 

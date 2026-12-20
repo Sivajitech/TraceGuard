@@ -40,6 +40,10 @@ class LocationResponse(BaseModel):
     received_at: datetime
 
 
+class LocationDeleteResponse(BaseModel):
+    deleted_count: int
+
+
 class LatestLocationResponse(BaseModel):
     device_id: str
     latitude: float

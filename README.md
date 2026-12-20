@@ -29,7 +29,8 @@ Open `http://localhost:8000/prototype/`.
 ```sh
 cd backend
 python3 -m pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8080
+alembic upgrade head
+APP_ENV=development uvicorn app.main:app --reload --port 8080
 ```
 
 Open `http://localhost:8080/docs`.
@@ -40,7 +41,7 @@ Development mode accepts a bearer subject for local API testing:
 Authorization: Bearer test-user
 ```
 
-Do not use development authentication in production. Configure Cognito values from `.env.example` to enable JWT verification.
+Development mode accepts simple bearer subjects for local API testing only. Outside development, startup requires Cognito region, user-pool ID, app-client ID, and a PostgreSQL connection using psycopg.
 
 ## Run tests
 
@@ -49,10 +50,24 @@ cd backend
 python3 -m pytest -q
 ```
 
+The test suite uses SQLite by default. To exercise PostgreSQL locally, start the database with `docker compose up -d db`, create an isolated test database, then run:
+
+```sh
+docker compose exec -T db createdb -U traceguard traceguard_test
+cd backend
+DATABASE_URL=postgresql+psycopg://traceguard:local-development-only@localhost:5432/traceguard_test alembic upgrade head
+DATABASE_URL=postgresql+psycopg://traceguard:local-development-only@localhost:5432/traceguard_test alembic check
+DATABASE_URL=postgresql+psycopg://traceguard:local-development-only@localhost:5432/traceguard_test TEST_DATABASE_URL=postgresql+psycopg://traceguard:local-development-only@localhost:5432/traceguard_test python3 -m pytest -q
+```
+
+GitHub Actions runs migrations, checks model/schema parity, and runs tests against PostgreSQL.
+
 ## Docker
 
 ```sh
 docker compose up --build
 ```
 
-The API will be available on `http://localhost:8080`.
+Docker Compose starts PostgreSQL, runs Alembic migrations, and starts the API on `http://localhost:8080`.
+
+Location history is retained for 90 days by default. Run `python -m app.tasks.cleanup_locations` daily to delete expired records; `LOCATION_RETENTION_DAYS` configures the retention window. Owners can also delete a device's full location history through the API.
